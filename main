@@ -1,0 +1,279 @@
+import <iostream>;
+import <string>;
+import <sstream>;
+import <fstream>;
+
+using namespace std;
+
+const string GREEN = "\033[32m";
+const string YELLOW = "\033[33m";
+const string RESET = "\033[0m";
+
+const int length_word = 6;
+
+bool is_word(string word) {
+        string line;
+        ifstream file {"words.txt"};
+
+        while(getline(file, line)) {
+                if (line == word) {
+                        return true;
+                }
+        }
+
+        return false;
+}
+
+void find_green(string guess, int color[length_word], char letters[length_word]) {
+        for (int i = 0; i < length_word; i++) {
+                if (letters[i] == guess[i]) {
+                        color[i] = 1;
+                        letters[i] = '0';
+                }
+        }
+}
+
+void find_yellow(char letters[length_word], string guess, int color[length_word] ) {
+        for (int i = 0; i < length_word; i++) {
+                if (color[i] == 0) {
+                        for (int j = 0; j < length_word ; j++) {
+                                if (guess[i] == letters[j] && color[i] == 0) {
+                                        color[i] = 2;
+                                        letters[j] = '0';
+                                }
+                        }
+                }
+        }
+}
+
+bool won(string word, string guess) {
+        for (int i = 0; i < length_word; i++) {
+                if (word[i] != guess[i]) {
+                        return false;
+                }
+        }
+
+        return true;
+}
+
+bool check_green_hard(char letters_last_guess[length_word], int color_last_guess[length_word], string guess) {
+        for (int i = 0; i < length_word; i++) {
+                if (color_last_guess[i] == 1) {
+                        if (letters_last_guess[i] != guess[i]) {
+                          return false;
+                        }
+                }
+        }
+
+        return true;
+}
+
+bool check_yellow_hard(char letters_last_guess[length_word], int color_last_guess[length_word], string guess) {
+        bool used = false;
+        char letters[length_word];
+        for (int i = 0; i < length_word; i++) {
+                letters[i] = guess[i];
+        }
+        for (int i = 0; i < length_word; i++) {
+                if (color_last_guess[i] == 2) {
+                        for (int j = 0; j < length_word; j++) {
+                                if (color_last_guess[j] != 1 && letters_last_guess[i] == letters[j] && !used) {
+                                        used = true;
+                                        letters[j] = '0';
+                                }
+                        }
+
+                        if (!used) {
+                                return false;
+                        }
+
+                        used = false;
+                }
+        }
+
+        return true;
+}
+
+bool check_gray_hard(string guess, char already_guessed[26], int num_gray) {
+        for(int i = 0; i < length_word; i++) {
+                for (int j = 0; j < num_gray; j++) {
+                        if (guess[i] == already_guessed[j]) {
+                                return false;
+                        }
+                }
+        }
+
+        return true;
+}
+
+int main(int argc, char *argv[]) {
+
+        string guess;
+        int color[length_word] = {0, 0, 0, 0, 0, 0};
+        char letters[length_word] = {'0', '0', '0', '0', '0', '0'};
+        int color_last_guess[length_word] {0, 0, 0 , 0, 0, 0};
+        char letters_last_guess[length_word] = {'0', '0', '0', '0', '0', '0'};
+        char already_guessed[26];
+        for (int i = 0; i < 26; i++) {
+                already_guessed[i] = '0';
+        }
+        int num_gray = 0;
+
+        if (argc != 2 && argc !=3) {
+                cerr << "Error: Wrong number of arguments" << endl;
+                return 1;
+        }
+
+        string word = string(argv[1]);
+
+        if (word.length() != length_word) {
+                cerr << "Error: Not a 6 letter word" << endl;
+                return 1;
+        }
+
+        if (!is_word(word)) {
+                cerr << "Error: Not a real word" << endl;
+                return 1;
+        }
+
+        if (argc == 3 && string(argv[2]) != "1" && string(argv[2]) != "0") {
+                cerr << "Error: Mode was neither 0 or 1" << endl;
+                return 1;
+        }
+
+
+        if (argc == 2 || (argc == 3 && string(argv[2]) == "0")) {
+                cout << "Welcome to Wordle: (Easy mode)" << endl;
+
+                for (int i = 1; i <= length_word; i++) {
+
+                        while (true) {
+
+                                guess = "";
+                                cout << "Guess (" << i << "/6): " << flush;
+                                cin >> guess;
+
+                                if (guess.length() != length_word) {
+                                        cerr << "Error: Not a 6 letter word" << endl;
+                                } else if (!is_word(guess)) {
+                                        cerr << "Error: Not a real word" << endl;
+                                } else {
+                                        break;
+                                }
+                        }
+
+                        for (int j = 0; j < length_word; j++) {
+                                letters[j] = word[j];
+                                color[j] = 0;
+                        }
+
+                        find_green(guess, color, letters);
+                        find_yellow(letters, guess, color);
+
+                        if (won(word, guess)) {
+                                cout << "Congratulations, you won in " << i << " guesses" << endl;
+                                return 0;
+                        }
+
+                        for (int j = 0; j < length_word; j++) {
+                                if (color[j] == 0) {
+                                        cout << guess[j];
+                                } else if (color[j] == 1) {
+                                        cout << GREEN << guess[j] << RESET;
+                                } else {
+                                        cout << YELLOW << guess[j] << RESET;
+                                }
+                        }
+
+                        cout << endl;
+
+
+                }
+
+                cout << "You lost, the word was " << word << endl;
+                return 0;
+
+        } else {
+                cout << "Welcome to Wordle: (Hard mode)" << endl;
+
+                for (int i = 1; i <= length_word; i++) {
+
+                        while (true) {
+
+                                guess = "";
+                                cout << "Guess (" << i << "/6): " << flush;
+                                cin >> guess;
+
+                                if (guess.length() != length_word) {
+                                        cerr << "Error: Not a 6 letter word" << endl;
+                                } else if (!is_word(guess)) {
+                                        cerr << "Error: Not a real word" << endl;
+                                } else if (won(word, guess)){
+                                        cout << "Congratulations, you won in " << i << " guesses" << endl;
+                                        return 0;
+                                } else if (!check_gray_hard(guess, already_guessed, num_gray)) {
+                                        cerr << "Error: Not a valid guess for hard mode" << endl;
+                                } else if (!check_green_hard(letters_last_guess, color_last_guess, guess)) {
+                                        cerr << "Error: Not a valid guess for hard mode" << endl;
+                                } else if (!check_yellow_hard(letters_last_guess, color_last_guess,  guess)) {
+                                        cerr << "Error: Not a valid guess for hard mode" << endl;
+                                } else {
+                                        break;
+                                }
+                        }
+
+                        for (int j = 0; j < length_word; j++) {
+                                letters[j] = word[j];
+                                color[j] = 0;
+                        }
+
+                        find_green(guess, color, letters);
+                        find_yellow(letters, guess, color);
+
+
+
+                        for (int j = 0; j < length_word; j++) {
+                                if (color[j] == 0) {
+                                        cout << guess[j];
+
+                                        bool add = true;
+
+                                        for (int h = 0; h < length_word; h++) {
+                                                if (word[h] == guess[j]) {
+                                                        add = false;
+                                                }
+                                        }
+
+                                        if (add) {
+                                                already_guessed[num_gray] = guess[j];
+                                                num_gray++;
+                                        }
+                                  
+                                } else if (color[j] == 1) {
+                                        cout << GREEN << guess[j] << RESET;
+                                } else {
+                                        cout << YELLOW << guess[j] << RESET;
+                                }
+                        }
+
+                        cout << endl;
+
+                        for (int j = 0; j < length_word; j++) {
+                                letters_last_guess[j] = guess[j];
+                                color_last_guess[j] = color[j];
+                        }
+
+
+                }
+
+                cout << "You lost, the word was " << word << endl;
+                return 0;
+
+
+        }
+
+        return 0;
+
+}
+
+
